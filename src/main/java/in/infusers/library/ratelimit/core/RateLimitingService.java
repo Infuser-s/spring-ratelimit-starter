@@ -1,24 +1,46 @@
 package in.infusers.library.ratelimit.core;
 
 import java.time.Duration;
-import java.util.concurrent.TimeUnit;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
 import in.infusers.library.ratelimit.config.RateLimitStarterProperties;
 
 /**
- * Redis-backed sliding-window rate limiter. One INCR per key per window;
- * TTL is set only on the first request in a window so the counter resets
- * cleanly without a separate cleanup job.
+ * Redis-backed fixed-window rate limiter. One atomic script call per request:
+ * INCR the counter and, on the first request in a window, PEXPIRE it so the
+ * counter resets cleanly without a separate cleanup job.
+ *
+ * <p>The INCR and its expiry run in one Lua script so the expiry can never be
+ * lost between two separate calls (exception, timeout, restart). A key found
+ * without a TTL (left by an older non-atomic version) gets one on its next hit,
+ * so it heals itself instead of blocking its caller forever.
  */
 @Service
 public class RateLimitingService {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitingService.class);
+
+    /**
+     * KEYS[1] = counter key, ARGV[1] = window in milliseconds. Returns the new count.
+     * PTTL is -1 when the key exists without an expiry.
+     */
+    static final String INCREMENT_WITH_EXPIRY_LUA = """
+            local count = redis.call('INCR', KEYS[1])
+            if count == 1 or redis.call('PTTL', KEYS[1]) == -1 then
+                redis.call('PEXPIRE', KEYS[1], ARGV[1])
+            end
+            return count
+            """;
+
+    static final RedisScript<Long> INCREMENT_WITH_EXPIRY_SCRIPT =
+            new DefaultRedisScript<>(INCREMENT_WITH_EXPIRY_LUA, Long.class);
 
     private final StringRedisTemplate redisTemplate;
     private final RateLimitStarterProperties properties;
@@ -34,7 +56,8 @@ public class RateLimitingService {
 
     public boolean isAllowed(String key, int maxRequests, Duration timeWindow) {
         String redisKey = properties.getKeyPrefix() + key;
-        Long currentCount = redisTemplate.opsForValue().increment(redisKey);
+        Long currentCount = redisTemplate.execute(INCREMENT_WITH_EXPIRY_SCRIPT,
+                List.of(redisKey), String.valueOf(timeWindow.toMillis()));
 
         log.debug("isAllowed() key={} maxRequests={} timeWindow={} currentCount={}",
                 key, maxRequests, timeWindow, currentCount);
@@ -42,10 +65,6 @@ public class RateLimitingService {
         if (currentCount == null) {
             log.warn("isAllowed() -> increment returned null for key: {}", redisKey);
             return false;
-        }
-
-        if (currentCount == 1) {
-            redisTemplate.expire(redisKey, timeWindow.getSeconds(), TimeUnit.SECONDS);
         }
         return currentCount <= maxRequests;
     }

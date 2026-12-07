@@ -40,9 +40,17 @@ Fixed in 0.1.1: both no-op defaults moved to explicit `@Bean @ConditionalOnMissi
 
 Lesson for future starters built on this pattern: conditional-default beans must be `@Bean` methods in the autoconfiguration class, never `@Component` + class-level `@Conditional*`.
 
+## 0.1.2 → 0.1.3 — counter key without TTL blocked its caller for good, fixed
+
+Up to 0.1.2, `RateLimitingService.isAllowed()` ran `INCR` and then, only when the count was 1, a separate `EXPIRE`. If that second call was ever lost (exception, timeout, restart between the two calls), the key had no TTL, kept counting forever and blocked that caller permanently. On 2026-12-08 (IST) a stage counter key (`ratelimit:ip_security:<ip>`) was found at `ttl=-1` with count 13,859: it had blocked our own uptime monitor with 429s for about 2 days and kept firing breach alerts. Prod ran the same code.
+
+Fixed in 0.1.3: one Lua script (`INCREMENT_WITH_EXPIRY_LUA`, run with `StringRedisTemplate.execute(RedisScript, …)`, EVALSHA with EVAL fallback) does the `INCR` and sets `PEXPIRE` when the count is 1 **or** `PTTL` is -1. Increment and expiry are atomic, and a key already stuck without a TTL gets one on its next hit, so it heals itself after one window. Method signature and limits are unchanged; the window is now applied in milliseconds (`Duration.toMillis()`) instead of whole seconds, so sub-second windows no longer round down to 0.
+
+Rollout: consumers get the starter through `infusers-library`'s pin, so bump that first (see `docs/TEST_BACKLOG.md` for the test gap this left).
+
 ## Tests
 
-45 tests (JUnit5 + Mockito + AssertJ + Spring's `ApplicationContextRunner`), covering all 12 non-interface classes. `mvn test` requires JDK 17 or 21 — Mockito's inline mock maker doesn't yet support JDK 25's bytecode on this machine's toolchain; `JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn test` works around it.
+63 tests (JUnit5 + Mockito + AssertJ + Spring's `ApplicationContextRunner`), covering all 12 non-interface classes (count as of 0.1.3). `mvn test` requires JDK 17 or 21 — Mockito's inline mock maker doesn't yet support JDK 25's bytecode on this machine's toolchain; `JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn test` works around it.
 
 Tests run on every `stage` push (`Jenkinsfile` → `BuildUtils.mvnInstall(..., 'dev')`, no skip flag for non-prod profiles). They do **not** run during the actual Promote/publish step — both `mvnInstall(..., 'prod')` and the final `mvn deploy` pass `-DskipTests`/`-Dmaven.test.skip=true`, trusting that the dev pipeline already gated the commit being promoted.
 
