@@ -2,6 +2,8 @@ package in.infusers.library.ratelimit.filter;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockFilterChain;
@@ -186,5 +188,134 @@ class IPSecurityRateLimitFilterTest {
         filter.doFilter(request, response, chain);
 
         assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/admin", "/admin/", "/admin/login", "/admin.php", "/ADMIN", "/Admin/x", "/administrator",
+            "/adminer", "/admin-console", "/admin_login", "/admin;jsessionid=1", "//admin", "//admin/login",
+            "/.env", "/.env.local", "/app/.env", "/wp-admin/install.php", "/blog/wp-admin/",
+            "/phpmyadmin/index.php", "/PhpMyAdmin/"})
+    void probePathsAreSuspicious(String path) {
+        assertThat(IPSecurityRateLimitFilter.isProbePath(path)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/api/v1/infuser/users/admin/directory", "/api/v1/infuser/org/admin/list",
+            "/api/v1/infuser/admin/actuator/health", "/api/v1/infuser/quotes/admin/dashboard/summary",
+            "/api/v1/infuser/ai-transactions/admin", "/api//v1/infuser/org/admin/list", "/api/v1/infuser/users/login",
+            "/", ""})
+    void appAdminRoutesAndOrdinaryPathsAreNotSuspicious(String path) {
+        assertThat(IPSecurityRateLimitFilter.isProbePath(path)).isFalse();
+    }
+
+    @Test
+    void nestedAdminApiUsesNormalLimitWithBrowserUserAgent() throws Exception {
+        init();
+        properties.setMaxRequestsPerMinute(300);
+        when(rateLimitingService.isAllowed(anyString(), anyInt(), any())).thenReturn(true);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/infuser/quotes/admin/dashboard/summary");
+        request.setRemoteAddr("9.9.9.9");
+        request.addHeader("User-Agent", "Mozilla/5.0");
+
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+        verify(rateLimitingService).isAllowed(eq("ip_security:9.9.9.9"), eq(300), any());
+    }
+
+    @Test
+    void rootAdminProbeUsesSuspiciousThreshold() throws Exception {
+        init();
+        properties.setSuspiciousThreshold(3);
+        when(rateLimitingService.isAllowed(anyString(), anyInt(), any())).thenReturn(true);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/login.php");
+        request.setRemoteAddr("9.9.9.9");
+        request.addHeader("User-Agent", "Mozilla/5.0");
+
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+        verify(rateLimitingService).isAllowed(eq("ip_security:9.9.9.9:suspicious"), eq(3), any());
+    }
+
+    @Test
+    void rootAdminProbeIsMatchedAfterContextPath() throws Exception {
+        init();
+        properties.setSuspiciousThreshold(3);
+        when(rateLimitingService.isAllowed(anyString(), anyInt(), any())).thenReturn(true);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/svc/admin");
+        request.setContextPath("/svc");
+        request.setRemoteAddr("9.9.9.9");
+        request.addHeader("User-Agent", "Mozilla/5.0");
+
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+        verify(rateLimitingService).isAllowed(eq("ip_security:9.9.9.9:suspicious"), eq(3), any());
+    }
+
+    @Test
+    void nestedAdminApiUnderContextPathUsesNormalLimit() throws Exception {
+        init();
+        properties.setMaxRequestsPerMinute(300);
+        when(rateLimitingService.isAllowed(anyString(), anyInt(), any())).thenReturn(true);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/svc/api/v1/x/admin/list");
+        request.setContextPath("/svc");
+        request.setRemoteAddr("9.9.9.9");
+        request.addHeader("User-Agent", "Mozilla/5.0");
+
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+        verify(rateLimitingService).isAllowed(eq("ip_security:9.9.9.9"), eq(300), any());
+    }
+
+    @Test
+    void rootAdminProbeIsMatchedWhenContextPathIsSlash() throws Exception {
+        init();
+        properties.setSuspiciousThreshold(3);
+        when(rateLimitingService.isAllowed(anyString(), anyInt(), any())).thenReturn(true);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin");
+        request.setContextPath("/");
+        request.setRemoteAddr("9.9.9.9");
+        request.addHeader("User-Agent", "Mozilla/5.0");
+
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+        verify(rateLimitingService).isAllowed(eq("ip_security:9.9.9.9:suspicious"), eq(3), any());
+    }
+
+    @Test
+    void nullRequestUriIsNotSuspicious() throws Exception {
+        init();
+        properties.setMaxRequestsPerMinute(300);
+        when(rateLimitingService.isAllowed(anyString(), anyInt(), any())).thenReturn(true);
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRequestURI(null);
+        request.setRemoteAddr("9.9.9.9");
+        request.addHeader("User-Agent", "Mozilla/5.0");
+
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+        verify(rateLimitingService).isAllowed(eq("ip_security:9.9.9.9"), eq(300), any());
+    }
+
+    @Test
+    void scannerUserAgentIsSuspiciousOnAnyPath() throws Exception {
+        init();
+        properties.setSuspiciousThreshold(3);
+        when(rateLimitingService.isAllowed(anyString(), anyInt(), any())).thenReturn(true);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/infuser/version");
+        request.setRemoteAddr("9.9.9.9");
+        request.addHeader("User-Agent", "Nikto/2.5.0");
+
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+        verify(rateLimitingService).isAllowed(eq("ip_security:9.9.9.9:suspicious"), eq(3), any());
     }
 }

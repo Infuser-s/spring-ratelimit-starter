@@ -6,7 +6,7 @@ Redis-backed rate limiting for Spring Boot — per-route limits, IP-level securi
 
 ## What it does
 
-- **`IPSecurityRateLimitFilter`** (servlet filter, order 1) — blocks abusive IPs before they reach your app. Whitelists by IP, exempt user agents, or an internal API key header. Flags suspicious traffic (missing user agent, known scanner agents, common attack paths) for a tighter threshold.
+- **`IPSecurityRateLimitFilter`** (servlet filter, order 1) — blocks abusive IPs before they reach your app. Whitelists by IP, exempt user agents, or an internal API key header. Flags suspicious traffic (missing user agent, known scanner agents, scanner probe paths: `/admin` at the root of the app path, `/.env`, `/wp-admin`, `/phpmyadmin` anywhere) for a tighter threshold. An app's own nested admin APIs (`/api/v1/x/admin/...`) are not flagged.
 - **`RateLimitingFilter`** (servlet filter, order 2) — per-route limits, configured by path prefix. Dynamic segments (`/users/42`, `/users/43`) normalize to one bucket (`/users/{variable}`) so you don't need a rule per ID.
 - **`RateLimitingService`** — the underlying Redis counter (one atomic Lua script: `INCR` + `PEXPIRE` on the first hit, or whenever the key has no TTL), usable directly if you need rate limiting outside the two filters.
 - **`SecurityAlertService`** — cooldown-gated breach notifications (one alert per key per hour), routed through your own `SecurityAlertListener`.
@@ -17,7 +17,7 @@ Redis-backed rate limiting for Spring Boot — per-route limits, IP-level securi
 <dependency>
     <groupId>in.infusers.library</groupId>
     <artifactId>spring-ratelimit-starter</artifactId>
-    <version>0.1.3</version>
+    <version>0.1.4</version>
 </dependency>
 ```
 

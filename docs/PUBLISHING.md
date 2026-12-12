@@ -48,9 +48,19 @@ Fixed in 0.1.3: one Lua script (`INCREMENT_WITH_EXPIRY_LUA`, run with `StringRed
 
 Rollout: consumers get the starter through `infusers-library`'s pin, so bump that first (see `docs/TEST_BACKLOG.md` for the test gap this left).
 
+## 0.1.3 → 0.1.4 — own admin APIs no longer count as scanner traffic
+
+Up to 0.1.3, `IPSecurityRateLimitFilter` flagged a request as suspicious (the `suspicious-threshold`, 20/min by default, instead of `max-requests-per-minute`) when its URI **contained** `/admin` anywhere. That matched the consumers' own admin APIs (`/api/v1/infuser/org/admin/...`, `/api/v1/infuser/quotes/admin/dashboard/...`, `/api/v1/infuser/admin/actuator/...`), so an admin using the dashboard (about 13 calls on load plus a 30 s refresh) got 429s and "Suspicious / Bot" breach alerts on stage and prod.
+
+Fixed in 0.1.4: `/admin` is a probe only at the start of the app path (after the context path): `/admin`, `/admin/x`, `/admin.php`, `/administrator`, `/adminer` and `/admin;jsessionid=…` are still flagged, `/api/.../admin/...` is not. Repeated slashes are collapsed first, so `//admin` is flagged too. `/.env`, `/wp-admin` and `/phpmyadmin` still match anywhere. All path and user-agent matching is now case-insensitive (`Locale.ROOT`), so `/ADMIN` and `/WP-Admin` are flagged too. The user-agent rules are unchanged.
+
+Impact: admin APIs move from the 20/min bucket to the normal per-IP limit and stay under `RateLimitingFilter`'s per-route limit. Consumers register Spring Security at its default order (-100), ahead of this filter (order 1), so unauthenticated probes of protected paths get 401/403 from Spring Security and never reach the URI rule; it mostly affected signed-in callers. No config change is needed in consumers.
+
+Rollout: as for 0.1.3, through `infusers-library`'s pin. 0.1.3 was never published to Central; 0.1.4 includes it.
+
 ## Tests
 
-63 tests (JUnit5 + Mockito + AssertJ + Spring's `ApplicationContextRunner`), covering all 12 non-interface classes (count as of 0.1.3). `mvn test` requires JDK 17 or 21 — Mockito's inline mock maker doesn't yet support JDK 25's bytecode on this machine's toolchain; `JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn test` works around it.
+99 tests (JUnit5 + Mockito + AssertJ + Spring's `ApplicationContextRunner`), covering all 12 non-interface classes (count as of 0.1.4). `mvn test` requires JDK 17 or 21 — Mockito's inline mock maker doesn't yet support JDK 25's bytecode on this machine's toolchain; `JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn test` works around it.
 
 Tests run on every `stage` push (`Jenkinsfile` → `BuildUtils.mvnInstall(..., 'dev')`, no skip flag for non-prod profiles). They do **not** run during the actual Promote/publish step — both `mvnInstall(..., 'prod')` and the final `mvn deploy` pass `-DskipTests`/`-Dmaven.test.skip=true`, trusting that the dev pipeline already gated the commit being promoted.
 
