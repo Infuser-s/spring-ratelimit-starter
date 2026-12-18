@@ -3,11 +3,11 @@
 <!-- infusers-meta:begin -->
 ## Documentation & shared rules (managed in infusers-meta)
 
-Universal rules (questions, IST, versions, cross-repo reads, Remote Control, branch/worktree cleanup, GitHub account, commit attribution) are owned by the global `~/.claude/CLAUDE.md` (source: `workstation/claude/` in [infusers-scripts](https://github.com/Infuser-s/infusers-scripts)); this block holds only what is specific to Infusers. Detail: [infusers-meta/docs/agent-rules](https://github.com/Infuser-s/infusers-meta/tree/master/docs/agent-rules). If that global file is missing (cloud session, new machine), the minimum is:
+Universal rules (questions, IST, versions, cross-repo reads, branch/worktree cleanup, GitHub account, commit attribution) are owned by the global `~/.claude/CLAUDE.md` (source: `workstation/claude/` in [infusers-scripts](https://github.com/Infuser-s/infusers-scripts)); this block holds only what is specific to Infusers. Detail: [infusers-meta/docs/agent-rules](https://github.com/Infuser-s/infusers-meta/tree/master/docs/agent-rules). If that global file is missing (cloud session, new machine), the minimum is:
 
 - Never add a `Co-Authored-By: Claude …` trailer.
-- Commit, push and merge only when the user says so in chat; leave changes for review.
-- `gh` and `git push` as `prasadbayi` only; check `gh auth status` first.
+- Commits, pushes, PRs and merges follow the global autonomy tiers: docs-only changes (not CLAUDE.md, `.claude/` or other agent-instruction files) on your own `claude/*` branch without asking; code changes, agent-instruction files and every merge on the user's go; a stricter rule in this repo wins.
+- `gh` and `git push` act as `prasadbayi`, pinned per repo owner; never run `gh auth switch` (check with `gh api user -q .login`).
 - State times in IST only; ask one question at a time, with your marked recommendation.
 
 Infusers specifics:
