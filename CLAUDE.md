@@ -1,5 +1,13 @@
 # spring-ratelimit-starter — Claude Code instructions
 
+Redis-backed rate-limit and IP-filter starter for Spring Boot, published to Maven Central as `in.infusers.library:spring-ratelimit-starter` (version in `pom.xml`). The repo is public: no secrets, internal hostnames or customer data in code, docs or commits.
+
+## Build & test
+- No Maven wrapper: `mvn clean install`; `mvn test`. Java 17.
+- Release and signing: [docs/PUBLISHING.md](docs/PUBLISHING.md) (`Jenkinsfile_Promote`). Stage build: `Jenkinsfile`.
+- Test index and gaps: [docs/TESTS.md](docs/TESTS.md), [docs/TEST_BACKLOG.md](docs/TEST_BACKLOG.md).
+- A change to filter order, property names or defaults breaks consumers: update the README config section in the same change.
+
 <!-- infusers-meta:begin -->
 ## Documentation & shared rules (managed in infusers-meta)
 
