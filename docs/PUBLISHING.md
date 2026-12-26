@@ -60,7 +60,7 @@ Rollout: as for 0.1.3, through `infusers-library`'s pin. 0.1.3 was never publish
 
 ## Tests
 
-99 tests (JUnit5 + Mockito + AssertJ + Spring's `ApplicationContextRunner`), covering all 12 non-interface classes (count as of 0.1.4). `mvn test` requires JDK 17 or 21 — Mockito's inline mock maker doesn't yet support JDK 25's bytecode on this machine's toolchain; `JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn test` works around it.
+128 tests (JUnit5 + Mockito + AssertJ + Spring's `ApplicationContextRunner`), as of 0.1.6. `mvn test` requires JDK 17 or 21 — Mockito's inline mock maker doesn't yet support JDK 25's bytecode on this machine's toolchain; `JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn test` works around it.
 
 Tests run on every `stage` push (`Jenkinsfile` → `BuildUtils.mvnInstall(..., 'dev')`, no skip flag for non-prod profiles). They do **not** run during the actual Promote/publish step — both `mvnInstall(..., 'prod')` and the final `mvn deploy` pass `-DskipTests`/`-Dmaven.test.skip=true`, trusting that the dev pipeline already gated the commit being promoted.
 
@@ -87,4 +87,26 @@ Fixed in 0.1.5: `PathCanonicalizer` gives both filters one spelling per path (se
 Impact: a config with overlapping prefixes now always applies the more specific rule, which can be stricter or looser than what it got before. Counter keys for paths containing those spellings change once; other keys are unchanged.
 
 Rollout: as for 0.1.3, through `infusers-library`'s pin.
+
+## 0.1.5 → 0.1.6 — Spring Boot 3.3.4 → 3.5.16
+
+Dependency versions only; no code, property or API change. 3.5.16 is the last open-source 3.x release, and open-source support for 3.5 ended on 2026-06-30.
+
+Known advisories in what consumers get from this POM (compile scope), from [OSV](https://osv.dev) on 2026-12-27 (IST): 39 with 3.3.4, 10 with 3.5.16 (30 gone, 1 added: CVE-2026-47889 in `spring-web`). The `provided` servlet API has none, and `test` dependencies never reach consumers. A consumer with the Spring Boot parent or BOM gets its own versions instead. mvnrepository.com counts on its own basis, so its figure can differ.
+
+| Still open in 0.1.6 | Advisories |
+|---|---|
+| `netty-handler`, `netty-codec` 4.1.135 | CVE-2026-75595 (critical), CVE-2026-59901, CVE-2026-75596 |
+| `spring-web`, `spring-beans` 6.2.19 | CVE-2026-47889, CVE-2026-59281, CVE-2026-59282 |
+| `spring-boot-autoconfigure` 3.5.16 | CVE-2026-59414 (critical) |
+| `reactor-core` 3.7.19 | CVE-2026-47857, CVE-2026-47863 |
+| `log4j-api` 2.24.3 | CVE-2026-49844 |
+
+## Next: Spring Boot 4.1 (its own change, 0.2.0)
+
+`infusers-library` runs Spring Boot 4.1.4 on Java 17. A trial on a copy of 0.1.5 (2026-12-27 IST) with 4.1.4 passed all 128 tests with no source change, and OSV listed no advisories for any resolved dependency.
+
+1. Set `spring-boot.version` to the 4.1.x that `infusers-library` runs.
+2. Remove the two Testcontainers test dependencies: no test uses them, and the 4.1 BOM no longer manages those artifact names, so the build fails until they are removed or renamed.
+3. Release as 0.2.0 and say in the README that it targets Spring Boot 4.1. The trial jar also loaded its beans in a Spring Boot 3.5.16 app, but its filters were not exercised there, so do not claim 3.x support without testing it.
 
