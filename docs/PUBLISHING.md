@@ -92,19 +92,27 @@ Rollout: as for 0.1.3, through `infusers-library`'s pin.
 
 Dependency versions only; no code, property or API change. 3.5.16 is the last open-source 3.x release, and open-source support for 3.5 ended on 2026-06-30.
 
-Known advisories in what consumers get from this POM (compile scope), from [OSV](https://osv.dev) on 2026-12-27 (IST): 39 with 3.3.4, 10 with 3.5.16 (30 gone, 1 added: CVE-2026-47889 in `spring-web`). The `provided` servlet API has none, and `test` dependencies never reach consumers. A consumer with the Spring Boot parent or BOM gets its own versions instead. mvnrepository.com counts on its own basis, so its figure can differ.
+Known advisories in the compile-scope dependencies an app gets with this starter, from [OSV](https://osv.dev) on 2026-12-27 (IST). The `provided` servlet API has none, and `test` dependencies never reach consumers. mvnrepository.com counts on its own basis, so its figure can differ.
 
-| Still open in 0.1.6 | Advisories |
-|---|---|
-| `netty-handler`, `netty-codec` 4.1.135 | CVE-2026-75595 (critical), CVE-2026-59901, CVE-2026-75596 |
-| `spring-web`, `spring-beans` 6.2.19 | CVE-2026-47889, CVE-2026-59281, CVE-2026-59282 |
-| `spring-boot-autoconfigure` 3.5.16 | CVE-2026-59414 (critical) |
-| `reactor-core` 3.7.19 | CVE-2026-47857, CVE-2026-47863 |
-| `log4j-api` 2.24.3 | CVE-2026-49844 |
+| App setup | 0.1.5 | 0.1.6 |
+|---|---|---|
+| No Spring Boot parent or BOM (resolved from Maven Central) | 39 | 15 |
+| `spring-boot-dependencies` 3.5.16 applied | 10 | 10 |
+
+The BOM imported in this POM sets versions for the starter's direct dependencies only. Netty and Reactor arrive through Lettuce, which declares its own, so an app without a BOM gets older ones than this repo's build does. Check a release from a new consumer project, not from `mvn dependency:list` in this repo.
+
+| Still open in 0.1.6, no BOM | Advisories | With the 3.5.16 BOM |
+|---|---|---|
+| `netty-handler` 4.1.118 | CVE-2026-44249, CVE-2026-45416, CVE-2026-50010, CVE-2026-75595 (critical), CVE-2026-75596 | 75595 and 75596 remain |
+| `netty-codec` 4.1.118 | CVE-2025-58057, CVE-2026-42583, CVE-2026-59901 | 59901 remains |
+| `spring-web`, `spring-beans` 6.2.19 | CVE-2026-47889, CVE-2026-59281, CVE-2026-59282 | same |
+| `spring-boot-autoconfigure` 3.5.16 | CVE-2026-59414 (critical) | same |
+| `reactor-core` 3.6.6 | CVE-2026-47857, CVE-2026-47863 | same (3.7.19) |
+| `log4j-api` 2.24.3 | CVE-2026-49844 | same |
 
 ## Next: Spring Boot 4.1 (its own change, 0.2.0)
 
-`infusers-library` runs Spring Boot 4.1.4 on Java 17. A trial on a copy of 0.1.5 (2026-12-27 IST) with 4.1.4 passed all 128 tests with no source change, and OSV listed no advisories for any resolved dependency.
+`infusers-library` runs Spring Boot 4.1.4 on Java 17. A trial on a copy of 0.1.5 (2026-12-27 IST) with 4.1.4 passed all 128 tests with no source change. With the 4.1.4 BOM applied, OSV listed no advisories; an app without a Boot parent or BOM would still get 11, from the Netty 4.2.13 and Reactor 3.6.6 that Lettuce declares.
 
 1. Set `spring-boot.version` to the 4.1.x that `infusers-library` runs.
 2. Remove the two Testcontainers test dependencies: no test uses them, and the 4.1 BOM no longer manages those artifact names, so the build fails until they are removed or renamed.
