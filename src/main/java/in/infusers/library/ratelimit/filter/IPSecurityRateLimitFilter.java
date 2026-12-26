@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -23,6 +22,7 @@ import in.infusers.library.ratelimit.alert.SecurityAlertService;
 import in.infusers.library.ratelimit.config.IpSecurityProperties;
 import in.infusers.library.ratelimit.core.ClientIpResolver;
 import in.infusers.library.ratelimit.core.IpRangeMatcher;
+import in.infusers.library.ratelimit.core.PathCanonicalizer;
 import in.infusers.library.ratelimit.core.RateLimitingService;
 
 /** IP-based security rate limiter. First in the filter chain (Order 1). */
@@ -43,8 +43,6 @@ public class IPSecurityRateLimitFilter implements Filter {
 
     /** Probe paths that no real route uses, flagged anywhere in the path. */
     static final List<String> ANYWHERE_PROBE_PATHS = List.of("/.env", "/wp-admin", "/phpmyadmin");
-
-    private static final Pattern REPEATED_SLASHES = Pattern.compile("/{2,}");
 
     private final RateLimitingService rateLimitingService;
     private final IpSecurityProperties ipSecurityProperties;
@@ -125,9 +123,9 @@ public class IPSecurityRateLimitFilter implements Filter {
         return uri;
     }
 
-    /** True when the app path looks like a scanner probe; case-insensitive, repeated slashes collapsed. */
+    /** True when the app path looks like a scanner probe; case-insensitive, on the {@link PathCanonicalizer} form. */
     static boolean isProbePath(String path) {
-        String lowerPath = REPEATED_SLASHES.matcher(path).replaceAll("/").toLowerCase(Locale.ROOT);
+        String lowerPath = PathCanonicalizer.canonicalize(path).toLowerCase(Locale.ROOT);
         for (String probe : ROOT_PROBE_PATHS) {
             if (lowerPath.startsWith(probe)) {
                 return true;

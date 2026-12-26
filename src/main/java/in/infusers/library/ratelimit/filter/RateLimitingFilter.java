@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.Comparator;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -87,8 +88,8 @@ public class RateLimitingFilter extends HttpFilter {
         }
         return rateLimitProperties.getPaths().keySet().stream()
                 .filter(path::startsWith)
+                .max(Comparator.comparingInt(String::length))
                 .map(rateLimitProperties.getPaths()::get)
-                .findFirst()
                 .orElse(defaultConfig);
     }
 }

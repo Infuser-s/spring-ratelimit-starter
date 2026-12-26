@@ -6,6 +6,6 @@ Index of the automated JUnit tests, grouped by Java package under `src/test/java
 |----|-------|------|----------|----------|--------|-----|------------|
 | T-01 | `in.infusers.library.ratelimit.alert` — 2 test classes | unit | - | - | |  | in.infusers.library.ratelimit.alert.* |
 | T-02 | `in.infusers.library.ratelimit.config` — 4 test classes | unit | - | - | |  | in.infusers.library.ratelimit.config.* |
-| T-03 | `in.infusers.library.ratelimit.core` — 5 test classes | unit | - | - | |  | in.infusers.library.ratelimit.core.* |
+| T-03 | `in.infusers.library.ratelimit.core` — 6 test classes | unit | - | - | |  | in.infusers.library.ratelimit.core.* |
 | T-04 | `in.infusers.library.ratelimit.filter` — 2 test classes | unit | - | - | |  | in.infusers.library.ratelimit.filter.* |
 | T-05 | `in.infusers.library.ratelimittest` — 1 test class | unit | - | - | |  | in.infusers.library.ratelimittest.* |
