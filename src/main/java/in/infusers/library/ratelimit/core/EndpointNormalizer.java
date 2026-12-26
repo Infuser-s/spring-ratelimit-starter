@@ -8,8 +8,9 @@ import in.infusers.library.ratelimit.config.RateLimitStarterProperties;
 /**
  * Collapses dynamic path segments (numeric IDs, emails) to a single
  * {@code {variable}} token so per-path rate limits group requests like
- * {@code /users/42} and {@code /users/43} under one bucket. Paths matching
- * a configured exclusion prefix are returned unchanged.
+ * {@code /users/42} and {@code /users/43} under one bucket. Every path is first
+ * passed through {@link PathCanonicalizer}; paths matching a configured exclusion
+ * prefix get no further change.
  */
 public class EndpointNormalizer {
 
@@ -23,7 +24,8 @@ public class EndpointNormalizer {
         this.properties = properties;
     }
 
-    public String normalize(String uri) {
+    public String normalize(String requestUri) {
+        String uri = PathCanonicalizer.canonicalize(requestUri);
         for (String excluded : properties.getExcludedPaths()) {
             if (uri.startsWith(excluded)) {
                 return uri;
