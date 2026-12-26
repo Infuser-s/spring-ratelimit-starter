@@ -77,3 +77,14 @@ This repo has no knowledge of any specific consumer's environment — don't hard
 2. Replace any call into infusers-library-internal infra (audit service, email utility, custom logger, etc.) with a small pluggable listener interface owned by the new repo.
 3. Provide a no-op default implementation (`@ConditionalOnMissingBean`) so the new repo works standalone with zero config.
 4. Back in infusers-library, implement that listener interface to forward into the real internal infra — this is what preserves existing production behavior (audit logging, email alerts) after the swap.
+
+## 0.1.4 → 0.1.5 — encoded URLs and overlapping rules could pick the wrong limit
+
+Up to 0.1.4, `RateLimitingFilter` compared its rules with `getRequestURI()` as the caller sent it, while the application routes on the decoded path. `/users/reset%2Dpassword` reached the password-reset endpoint but missed the `users_reset-password` rule and took the broader `users` limit, and every new spelling also got a new counter. The `;name=value` path parameters did the same, and `%61dmin` escaped the suspicious-path check. Separately, the first matching prefix in a `HashMap` won, so a broad rule could shadow a route's own (`chat_ask` over `chat_ask_file`).
+
+Fixed in 0.1.5: `PathCanonicalizer` gives both filters one spelling per path (see README), and the longest matching prefix wins. No property or API change.
+
+Impact: a config with overlapping prefixes now always applies the more specific rule, which can be stricter or looser than what it got before. Counter keys for paths containing those spellings change once; other keys are unchanged.
+
+Rollout: as for 0.1.3, through `infusers-library`'s pin.
+

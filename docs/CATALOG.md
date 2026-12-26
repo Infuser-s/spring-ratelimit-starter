@@ -5,7 +5,8 @@ Redis-backed rate limiting for Spring Boot, published to Maven Central as `in.in
 | Feature | Status | Summary | Doc |
 |---|---|---|---|
 | Spring Boot auto-configuration | shipped | Registers filters and services via standard autoconfiguration when a StringRedisTemplate bean is present; no annotations needed | README.md |
-| Per-route rate limits | shipped | RateLimitingFilter applies limit and duration per path prefix from infusers.ratelimit.rules; -1 means unlimited | README.md |
+| Per-route rate limits | shipped | RateLimitingFilter applies limit and duration of the longest matching path prefix from infusers.ratelimit.rules; -1 means unlimited | README.md |
+| Encoding-proof path matching | shipped | Percent-encoded letters and punctuation, path parameters and repeated slashes cannot move a request off its rule or into a new bucket | README.md |
 | Dynamic path normalization | shipped | Segments such as /users/42 and /users/43 share one bucket (/users/{variable}); excluded-paths opt out | README.md |
 | IP security filter | shipped | IPSecurityRateLimitFilter blocks abusive IPs with max-requests-per-minute and a suspicious-traffic threshold | README.md |
 | IP and CIDR whitelisting | shipped | Whitelist by IP or CIDR range, exempt user agents, or an internal API key header | README.md |

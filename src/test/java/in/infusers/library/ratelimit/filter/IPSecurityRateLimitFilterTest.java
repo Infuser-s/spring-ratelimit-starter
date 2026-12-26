@@ -195,7 +195,7 @@ class IPSecurityRateLimitFilterTest {
             "/admin", "/admin/", "/admin/login", "/admin.php", "/ADMIN", "/Admin/x", "/administrator",
             "/adminer", "/admin-console", "/admin_login", "/admin;jsessionid=1", "//admin", "//admin/login",
             "/.env", "/.env.local", "/app/.env", "/wp-admin/install.php", "/blog/wp-admin/",
-            "/phpmyadmin/index.php", "/PhpMyAdmin/"})
+            "/phpmyadmin/index.php", "/PhpMyAdmin/", "/%61dmin", "/%2Eenv", "/blog/wp%2Dadmin/"})
     void probePathsAreSuspicious(String path) {
         assertThat(IPSecurityRateLimitFilter.isProbePath(path)).isTrue();
     }
