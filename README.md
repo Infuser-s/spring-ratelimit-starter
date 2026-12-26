@@ -22,7 +22,7 @@ Redis-backed rate limiting for Spring Boot — per-route limits, IP-level securi
 </dependency>
 ```
 
-Needs Java 17 or later and Spring Boot 3.x; built and tested against Spring Boot 3.5.16. If your app uses the Spring Boot parent or BOM, it decides which Spring, Netty, Lettuce and logging versions you get. This starter's versions apply only when you have neither.
+Needs Java 17 or later and Spring Boot 3.x; built and tested against Spring Boot 3.5.16. If your app uses the Spring Boot parent or BOM, it decides which Spring, Netty, Lettuce and logging versions you get. Without either, this starter's BOM sets only its direct dependencies, so deeper ones such as Netty and Reactor are the older versions Lettuce declares: import `spring-boot-dependencies` to get Spring Boot's versions.
 
 Requires a `StringRedisTemplate` bean on the classpath (e.g. `spring-boot-starter-data-redis`) — autoconfiguration is conditional on it.
 
