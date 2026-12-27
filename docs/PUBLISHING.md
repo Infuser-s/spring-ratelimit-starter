@@ -26,10 +26,6 @@ Credentials live in Jenkins, not here:
 2. Must run with `-Pprod`. The `dev` profile is `activeByDefault=true` with `skipSigning=true` — a plain `mvn deploy` (no profile flag) will build and upload successfully but silently skip GPG signing, and Central rejects the deployment with `Missing signature for file: ...` on all four artifacts (jar, pom, sources, javadoc).
 3. `central-publishing-maven-plugin` has `autoPublish=true` set. Once Central finishes validating the uploaded bundle, it publishes automatically — no manual "Publish" click needed on central.sonatype.com. Status flow: `PUBLISHING` → `PUBLISHED`, usually within a few minutes. Don't click **Drop** on a deployment unless you actually want to cancel it.
 
-## Known open issue
-
-GitHub webhook config currently causes a `stage`-branch push to also trigger the `Promote` (prod) Jenkins job, not just the dev build job. Not yet fixed — needs the GitHub webhook list checked for duplicates and the Promote job's branch filter scoped so it only fires on the intended branch/tag. Until fixed, watch Jenkins after every stage push to make sure Promote didn't fire unintentionally.
-
 ## 0.1.0 → 0.1.1 — startup-crash bug, fixed
 
 0.1.0 shipped with zero tests. Writing a test suite afterward (45 tests, JUnit5 + Mockito + Spring's `ApplicationContextRunner`) surfaced a real bug: `NoOpRateLimitEventListener`/`NoOpSecurityAlertListener` were `@Component`-scanned classes with class-level `@ConditionalOnMissingBean`. Confirmed via a bare `AnnotationConfigApplicationContext` probe that this never actually registers the bean — **even with zero competing beans**. Any 0.1.0 consumer that doesn't supply its own `RateLimitEventListener`/`SecurityAlertListener` bean gets `UnsatisfiedDependencyException` at startup.
@@ -60,7 +56,7 @@ Rollout: as for 0.1.3, through `infusers-library`'s pin. 0.1.3 was never publish
 
 ## Tests
 
-128 tests (JUnit5 + Mockito + AssertJ + Spring's `ApplicationContextRunner`), as of 0.1.6. `mvn test` requires JDK 17 or 21 — Mockito's inline mock maker doesn't yet support JDK 25's bytecode on this machine's toolchain; `JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn test` works around it.
+128 tests (JUnit5 + Mockito + AssertJ + Spring's `ApplicationContextRunner`), as of 0.2.0. `mvn test` requires JDK 17 or 21 — Mockito's inline mock maker doesn't yet support JDK 25's bytecode on this machine's toolchain; `JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn test` works around it.
 
 Tests run on every `stage` push (`Jenkinsfile` → `BuildUtils.mvnInstall(..., 'dev')`, no skip flag for non-prod profiles). They do **not** run during the actual Promote/publish step — both `mvnInstall(..., 'prod')` and the final `mvn deploy` pass `-DskipTests`/`-Dmaven.test.skip=true`, trusting that the dev pipeline already gated the commit being promoted.
 
@@ -92,21 +88,40 @@ Rollout: as for 0.1.3, through `infusers-library`'s pin.
 
 Dependency versions only; no code, property or API change. 3.5.16 is the last open-source 3.x release, and open-source support for 3.5 ended on 2026-06-30.
 
-Known advisories in what consumers get from this POM (compile scope), from [OSV](https://osv.dev) on 2026-12-27 (IST): 39 with 3.3.4, 10 with 3.5.16 (30 gone, 1 added: CVE-2026-47889 in `spring-web`). The `provided` servlet API has none, and `test` dependencies never reach consumers. A consumer with the Spring Boot parent or BOM gets its own versions instead. mvnrepository.com counts on its own basis, so its figure can differ.
+Known advisories in the compile-scope dependencies an app gets with this starter, from [OSV](https://osv.dev) on 2026-12-27 (IST). The `provided` servlet API has none, and `test` dependencies never reach consumers. mvnrepository.com counts on its own basis, so its figure can differ.
 
-| Still open in 0.1.6 | Advisories |
-|---|---|
-| `netty-handler`, `netty-codec` 4.1.135 | CVE-2026-75595 (critical), CVE-2026-59901, CVE-2026-75596 |
-| `spring-web`, `spring-beans` 6.2.19 | CVE-2026-47889, CVE-2026-59281, CVE-2026-59282 |
-| `spring-boot-autoconfigure` 3.5.16 | CVE-2026-59414 (critical) |
-| `reactor-core` 3.7.19 | CVE-2026-47857, CVE-2026-47863 |
-| `log4j-api` 2.24.3 | CVE-2026-49844 |
+| App setup | 0.1.5 | 0.1.6 |
+|---|---|---|
+| No Spring Boot parent or BOM (resolved from Maven Central) | 39 | 15 |
+| `spring-boot-dependencies` 3.5.16 applied | 10 | 10 |
 
-## Next: Spring Boot 4.1 (its own change, 0.2.0)
+The BOM imported in this POM sets versions for the starter's direct dependencies only. Netty and Reactor arrive through Lettuce, which declares its own, so an app without a BOM gets older ones than this repo's build does. Check a release from a new consumer project, not from `mvn dependency:list` in this repo.
 
-`infusers-library` runs Spring Boot 4.1.4 on Java 17. A trial on a copy of 0.1.5 (2026-12-27 IST) with 4.1.4 passed all 128 tests with no source change, and OSV listed no advisories for any resolved dependency.
+| Still open in 0.1.6, no BOM | Advisories | With the 3.5.16 BOM |
+|---|---|---|
+| `netty-handler` 4.1.118 | CVE-2026-44249, CVE-2026-45416, CVE-2026-50010, CVE-2026-75595 (critical), CVE-2026-75596 | 75595 and 75596 remain |
+| `netty-codec` 4.1.118 | CVE-2025-58057, CVE-2026-42583, CVE-2026-59901 | 59901 remains |
+| `spring-web`, `spring-beans` 6.2.19 | CVE-2026-47889, CVE-2026-59281, CVE-2026-59282 | same |
+| `spring-boot-autoconfigure` 3.5.16 | CVE-2026-59414 (critical) | same |
+| `reactor-core` 3.6.6 | CVE-2026-47857, CVE-2026-47863 | same (3.7.19) |
+| `log4j-api` 2.24.3 | CVE-2026-49844 | same |
 
-1. Set `spring-boot.version` to the 4.1.x that `infusers-library` runs.
-2. Remove the two Testcontainers test dependencies: no test uses them, and the 4.1 BOM no longer manages those artifact names, so the build fails until they are removed or renamed.
-3. Release as 0.2.0 and say in the README that it targets Spring Boot 4.1. The trial jar also loaded its beans in a Spring Boot 3.5.16 app, but its filters were not exercised there, so do not claim 3.x support without testing it.
+## 0.1.6 → 0.2.0 — Spring Boot 3.5.16 → 4.1.4
+
+Targets Spring Boot 4.1 (the version `infusers-library` runs); no code, property or API change. Two unused Testcontainers test dependencies were removed: the 4.1 BOM no longer manages those artifact names. `netty-handler`, `netty-resolver-dns` and `reactor-core` are now direct dependencies (see below).
+
+**Spring Boot 3.x is not supported: 3.x apps stay on 0.1.6.** A smoke app on the 3.5.16 parent did load 0.2.0's beans and enforce both filters' limits (2026-12-27 IST), but the unit tests were not run on 3.x and nothing keeps it working, so do not claim it.
+
+The packaged jar was checked in a throwaway app on embedded Tomcat with a real Redis, both on the 4.1.4 parent and with no parent or BOM: all beans loaded from the jar and both filters returned 429 at their limits.
+
+Known advisories, measured as for 0.1.6 (OSV, 2026-12-27 IST) from a new consumer project resolved into an empty Maven repo. The last row uses the Boot version each release was built with.
+
+| App setup | 0.1.6 | 0.2.0 |
+|---|---|---|
+| No Spring Boot parent or BOM | 15 | 0 |
+| Spring Boot parent or `spring-boot-dependencies` (3.5.16 / 4.1.4) | 10 | 0 |
+
+**Why Netty and Reactor are declared.** The starter does not call them: they reach an app through Lettuce, which declares Netty 4.2.13 and Reactor 3.6.6, and without a BOM those gave 11 advisories (one critical). Declaring `netty-handler`, `netty-resolver-dns` and `reactor-core` with no version lets the BOM import supply it, so a no-BOM app gets the same artifacts with every Netty module on 4.2.22 and `reactor-core` 3.8.10. An app's own BOM or declarations still win. Two limits: a no-BOM app keeps those versions until the next starter release, so re-measure at each release; and if another library in such an app brings its own Netty, Maven's nearest-wins can mix Netty module versions (not tested) — importing a Netty or Boot BOM fixes that.
+
+Rollout: `infusers-library` still pins 0.1.5; bump it to 0.2.0 after the version is on Central.
 

@@ -18,11 +18,11 @@ Redis-backed rate limiting for Spring Boot — per-route limits, IP-level securi
 <dependency>
     <groupId>in.infusers.library</groupId>
     <artifactId>spring-ratelimit-starter</artifactId>
-    <version>0.1.6</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
-Needs Java 17 or later and Spring Boot 3.x; built and tested against Spring Boot 3.5.16. If your app uses the Spring Boot parent or BOM, it decides which Spring, Netty, Lettuce and logging versions you get. This starter's versions apply only when you have neither.
+Needs Java 17 or later and Spring Boot 4.1; built and tested against Spring Boot 4.1.4. **Spring Boot 3.x is not supported by 0.2.x: stay on 0.1.6.** If your app uses the Spring Boot parent or BOM, it decides which Spring, Netty, Lettuce and logging versions you get. Without either, this starter's BOM sets only its direct dependencies; Netty and Reactor are declared directly, so you get Spring Boot 4.1.4's versions of them, not the older ones Lettuce declares. Other deeper dependencies are what their own libraries declare. Import `spring-boot-dependencies` to get newer patch releases without waiting for a new starter.
 
 Requires a `StringRedisTemplate` bean on the classpath (e.g. `spring-boot-starter-data-redis`) — autoconfiguration is conditional on it.
 
