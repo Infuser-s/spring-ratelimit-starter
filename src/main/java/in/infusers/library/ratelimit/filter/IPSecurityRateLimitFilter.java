@@ -17,6 +17,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+import org.springframework.web.cors.CorsUtils;
 
 import in.infusers.library.ratelimit.alert.SecurityAlertService;
 import in.infusers.library.ratelimit.config.IpSecurityProperties;
@@ -25,10 +26,19 @@ import in.infusers.library.ratelimit.core.IpRangeMatcher;
 import in.infusers.library.ratelimit.core.PathCanonicalizer;
 import in.infusers.library.ratelimit.core.RateLimitingService;
 
-/** IP-based security rate limiter. First in the filter chain (Order 1). */
+/**
+ * IP-based security rate limiter. Runs ahead of Spring Security, so that a request refused for a bad
+ * token or missing permission is counted and can be blocked like any other.
+ */
 @Component
-@Order(1)
+@Order(IPSecurityRateLimitFilter.ORDER)
 public class IPSecurityRateLimitFilter implements Filter {
+
+    /** Just ahead of Spring Security's filter chain, whose default order is -100. */
+    public static final int ORDER = -101;
+
+    /** Browser preflights have their own count, so they do not use up the limit of the requests they precede. */
+    private static final String PREFLIGHT_KEY_SUFFIX = ":preflight";
 
     /** User-agent fragments of common scanners (matched case-insensitively). */
     static final List<String> SCANNER_USER_AGENTS = List.of("sqlmap", "nikto", "nmap", "masscan", "zap");
@@ -47,13 +57,16 @@ public class IPSecurityRateLimitFilter implements Filter {
     private final RateLimitingService rateLimitingService;
     private final IpSecurityProperties ipSecurityProperties;
     private final SecurityAlertService securityAlertService;
+    private final RejectionCorsHeaders rejectionCorsHeaders;
 
     public IPSecurityRateLimitFilter(RateLimitingService rateLimitingService,
                                       IpSecurityProperties ipSecurityProperties,
-                                      SecurityAlertService securityAlertService) {
+                                      SecurityAlertService securityAlertService,
+                                      RejectionCorsHeaders rejectionCorsHeaders) {
         this.rateLimitingService = rateLimitingService;
         this.ipSecurityProperties = ipSecurityProperties;
         this.securityAlertService = securityAlertService;
+        this.rejectionCorsHeaders = rejectionCorsHeaders;
     }
 
     @Override
@@ -75,13 +88,17 @@ public class IPSecurityRateLimitFilter implements Filter {
         boolean isSuspicious = determineSuspiciousActivity(httpRequest);
         int effectiveLimit = isSuspicious ? suspiciousThreshold : maxRequests;
 
-        String rateLimitKey = "ip_security:" + clientIp + (isSuspicious ? ":suspicious" : "");
+        String rateLimitKey = "ip_security:" + clientIp + (isSuspicious ? ":suspicious" : "")
+                + (CorsUtils.isPreFlightRequest(httpRequest) ? PREFLIGHT_KEY_SUFFIX : "");
 
         if (!rateLimitingService.isAllowed(rateLimitKey, effectiveLimit, Duration.ofMinutes(1))) {
             String reason = isSuspicious ? "Suspicious activity" : "High request rate";
             rateLimitingService.logRateLimitEvent("IP_SECURITY", clientIp, reason, clientIp, httpRequest.getHeader("User-Agent"));
             securityAlertService.alertIpBreach(clientIp, isSuspicious, reason);
 
+            if (!rejectionCorsHeaders.apply(httpRequest, httpResponse)) {
+                return;
+            }
             httpResponse.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             httpResponse.setHeader("X-RateLimit-Type", "Security");
             httpResponse.setHeader("Content-Type", "text/plain");
