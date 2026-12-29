@@ -6,6 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -36,7 +37,8 @@ class IPSecurityRateLimitFilterTest {
 
     private void init() {
         properties = new IpSecurityProperties();
-        filter = new IPSecurityRateLimitFilter(rateLimitingService, properties, securityAlertService);
+        filter = new IPSecurityRateLimitFilter(rateLimitingService, properties, securityAlertService,
+                new RejectionCorsHeaders(new StaticListableBeanFactory()));
     }
 
     @Test
