@@ -54,9 +54,22 @@ Impact: admin APIs move from the 20/min bucket to the normal per-IP limit and st
 
 Rollout: as for 0.1.3, through `infusers-library`'s pin. 0.1.3 was never published to Central; 0.1.4 includes it.
 
+## 0.2.0 → 0.2.1 — the IP limiter counts requests that Spring Security refuses
+
+Up to 0.2.0, `IPSecurityRateLimitFilter` had order 1, behind Spring Security (-100). A request that security answered with 401 or 403 never reached it, so it was not counted, blocked or alerted on. It now has order -101 (`IPSecurityRateLimitFilter.ORDER`). `RateLimitingFilter` is unchanged at order 2.
+
+What a consumer may notice:
+
+- Refused requests now use up the per-IP limit, and going over it raises the event and alert hooks.
+- CORS preflights are counted in their own bucket, with the same limit.
+- A 429 gets its CORS headers from the `corsConfigurationSource` bean or Spring MVC's mappings. An app that configures CORS only another way (its own `CorsFilter` bean, or a source set inline on `HttpSecurity`) sends the 429 without them.
+- An app that moved Spring Security with `spring.security.filter.order` must keep it above -101.
+
+No property changes. Rollout: bump the pin in `infusers-library` after 0.2.1 is on Central.
+
 ## Tests
 
-128 tests (JUnit5 + Mockito + AssertJ + Spring's `ApplicationContextRunner`), as of 0.2.0. `mvn test` requires JDK 17 or 21 — Mockito's inline mock maker doesn't yet support JDK 25's bytecode on this machine's toolchain; `JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn test` works around it.
+132 tests (JUnit5 + Mockito + AssertJ, Spring's `ApplicationContextRunner`, and one test class on embedded Tomcat with Spring Security), as of 0.2.1. `mvn test` requires JDK 17 or 21 — Mockito's inline mock maker doesn't yet support JDK 25's bytecode on this machine's toolchain; `JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn test` works around it.
 
 Tests run on every `stage` push (`Jenkinsfile` → `BuildUtils.mvnInstall(..., 'dev')`, no skip flag for non-prod profiles). They do **not** run during the actual Promote/publish step — both `mvnInstall(..., 'prod')` and the final `mvn deploy` pass `-DskipTests`/`-Dmaven.test.skip=true`, trusting that the dev pipeline already gated the commit being promoted.
 
